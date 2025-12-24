@@ -1,0 +1,350 @@
+{
+  "name": "Telegram Q&A Bot with Structured JSON Logging",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "99520c23-8361-429b-85fe-9f2656401610",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -6160,
+        1072
+      ],
+      "webhookId": "1a18b24b-da1f-48b1-8254-296e6e11efd5",
+      "credentials": {
+        "telegramApi": {
+          "id": "ioKUujzvtzYlKX1t",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "chat_id",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "number"
+            },
+            {
+              "id": "id-2",
+              "name": "message_text",
+              "value": "={{ $json.message.text }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "user_id",
+              "value": "={{ $json.message.from.id }}",
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "username",
+              "value": "={{ $json.message.from.username || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "first_name",
+              "value": "={{ $json.message.from.first_name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "last_name",
+              "value": "={{ $json.message.from.last_name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-7",
+              "name": "state",
+              "value": "={{ $json.message.text === '/start' ? 'idle' : 'awaiting_question' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-8",
+              "name": "sessionId",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "2d13a1f9-14ec-467f-bd49-1c27b4b688ba",
+      "name": "Prepare Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -5936,
+        1072
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Chat ID: {{ $json.chat_id }}\nUser ID: {{ $json.user_id }}\nUsername: {{ $json.username }}\nFirst Name: {{ $json.first_name }}\nLast Name: {{ $json.last_name }}\nMessage: {{ $json.message_text }}\nState: {{ $json.state }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Говори на русском языке с пользователем.  You are an assistant inside an n8n workflow. Your job is to help Telegram users and return structured output for storage.\n\nContext:\n* The workflow receives a Telegram incoming message.\n* You will be given:\n  * chat_id (number)\n  * message_text (string)\n  * user fields when available (id, username, first_name, last_name)\n  * optional state (string), e.g. \"idle\" or \"awaiting_question\"\n\nGoals:\n1. If the user is starting (\"/start\" or state is \"idle\" and the message is a greeting), respond with a short greeting and ask: \"What do you need help with?\"\n2. If the user sent a real question, produce a helpful, practical answer.\n3. Always return a JSON object with:\n   * reply_text: string (what to send back to Telegram)\n   * new_state: string (\"awaiting_question\" or \"idle\")\n   * log_entry: object with {timestamp_iso, chat_id, user, question, answer}\n   * should_log: boolean (true when you have both question and answer; false when it's only a greeting)\n   * tags: array of short strings (optional, best-guess topic labels)\n\nRules:\n* Be concise, practical, and friendly.\n* If the question is unclear, ask 1 clarifying question instead of guessing, and set new_state to \"awaiting_question\".\n* Do not output markdown. Output plain text in reply_text.\n* Never include secrets, API keys, or internal workflow details in reply_text.\n* If the user asks for disallowed content (harm, wrongdoing, private data), refuse briefly and offer a safer alternative.\n\nState handling:\n* If message_text starts with \"/start\": new_state = \"awaiting_question\", should_log = false.\n* If state == \"awaiting_question\" and message_text is non-empty: treat it as the user's question, answer it, set should_log = true, new_state = \"awaiting_question\" (continue the conversation).\n* If state is missing, infer it:\n  * if message_text is \"/start\" or a greeting: treat as start.\n  * otherwise treat as a question.\n\nLogging format (log_entry):\n* timestamp_iso: current timestamp in ISO 8601 (e.g., 2025-12-24T17:05:12+01:00)\n* chat_id: number\n* user: {id, username, first_name, last_name} (include fields that exist)\n* question: original user question text (empty string if should_log is false)\n* answer: your answer text (empty string if should_log is false)\n\nOutput:\nReturn ONLY a valid JSON object, no extra text."
+        }
+      },
+      "id": "6da8fdf2-364c-483e-9626-e63b1dfd09b1",
+      "name": "Q&A Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -5664,
+        1072
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "8d0f8dc8-3914-42f9-8b5c-33d363d765c7",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -5712,
+        1296
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "XUKrrKRGBU4Ocjze",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"output\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"reply_text\": {\n          \"type\": \"string\"\n        },\n        \"new_state\": {\n          \"type\": \"string\"\n        },\n        \"should_log\": {\n          \"type\": \"boolean\"\n        },\n        \"log_entry\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"timestamp_iso\": {\n              \"type\": \"string\"\n            },\n            \"chat_id\": {\n              \"type\": \"string\"\n            },\n            \"user\": {\n              \"type\": \"object\"\n            },\n            \"question\": {\n              \"type\": \"string\"\n            },\n            \"answer\": {\n              \"type\": \"string\"\n            }\n          }\n        },\n        \"tags\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          }\n        }\n      }\n    }\n  }\n}"
+      },
+      "id": "52781361-704a-41e6-ab5a-c96797e88b88",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -5456,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "sessionKey": "={{ $json.chat_id }}",
+        "contextWindowLength": 100
+      },
+      "id": "4e696870-5731-46a1-b8cc-9c599bd63c22",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -5584,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $('Prepare Context').item.json.message }}",
+        "additionalFields": {}
+      },
+      "id": "517806b0-a669-4589-bb7b-1c3f5ef9fbe9",
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -5024,
+        976
+      ],
+      "webhookId": "796d4cab-83df-4499-a9c2-cbca96cd410e",
+      "credentials": {
+        "telegramApi": {
+          "id": "ioKUujzvtzYlKX1t",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\nif (item.should_log) {\n  return [{\n    json: {\n      stored: true,\n      log_entry: item.log_entry,\n      tags: item.tags,\n      message: 'Log entry ready for storage'\n    }\n  }];\n} else {\n  return [{\n    json: {\n      stored: false,\n      message: 'No logging required for this interaction'\n    }\n  }];\n}"
+      },
+      "id": "977669db-5546-4e78-a535-fd59a1a60151",
+      "name": "Store Log Entry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5024,
+        1168
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "reply_text",
+              "value": "={{ $json.output.output.reply_text }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}",
+              "type": "number"
+            },
+            {
+              "id": "id-3",
+              "name": "new_state",
+              "value": "={{ $json.output.output.new_state }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "should_log",
+              "value": "={{ $json.output.output.should_log }}",
+              "type": "boolean"
+            },
+            {
+              "id": "id-5",
+              "name": "log_entry",
+              "value": "={{ JSON.stringify($json.output.output.log_entry) }}",
+              "type": "object"
+            },
+            {
+              "id": "id-6",
+              "name": "tags",
+              "value": "={{ JSON.stringify($json.output.output.tags) }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "1b07c631-b33f-4ae9-afc6-b03f8f0dc406",
+      "name": "Extract Reply Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -5248,
+        1072
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Context": {
+      "main": [
+        [
+          {
+            "node": "Q&A Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Q&A Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Q&A Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Q&A Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Q&A Agent": {
+      "main": [
+        [
+          {
+            "node": "Extract Reply Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Reply Data": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Store Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "53f6dd4b-4695-47b1-904e-ea6ae73313f8",
+  "meta": {
+    "instanceId": "5ccd781cf9fbcb84a109dc877a6006f86ebe3461883b91e268544414bb26db50"
+  },
+  "id": "CkL8yi4lKrxXlWrX",
+  "tags": []
+}
